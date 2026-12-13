@@ -201,6 +201,10 @@ npm run prisma:studio
 
 `supabase/progress_schema.sql`
 
+Затем для сертификатов:
+
+`supabase/certificate_schema.sql`
+
 Он добавляет:
 
 - `progress` — прогресс и доступ на пользователя (RLS: только свои строки)

@@ -126,12 +126,21 @@ export async function upsertRemoteProgress(
   const supabase = getSupabaseBrowserClient();
   if (!supabase) return { ok: false, error: 'Supabase не настроен' };
 
+  const mergedTestResults: Record<string, unknown> = { ...testResults };
+  if (snapshot.postTestScore > 0) {
+    mergedTestResults.post = {
+      score: snapshot.postTestScore,
+      total: 10,
+      at: new Date().toISOString(),
+    };
+  }
+
   // Do NOT write access_status / promo_code here — RLS freezes them; use RPCs instead.
   const { error } = await supabase.from('progress').upsert(
     {
       user_id: userId,
       completed_levels: snapshot.completedLevels,
-      test_results: testResults,
+      test_results: mergedTestResults,
       wisdom: snapshot.wisdom,
       coins: snapshot.coins,
       current_level: snapshot.currentLevel,
@@ -274,29 +283,57 @@ export async function requestMagicLink(email: string): Promise<{ ok: boolean; er
   return { ok: true };
 }
 
-export async function sendCertificateEmail(email: string, meta: {
-  score: number;
-  wisdom: number;
-}): Promise<{ ok: boolean; error?: string }> {
+export async function requestCertificate(payload: {
+  email: string;
+  recipientName?: string;
+}): Promise<{
+  ok: boolean;
+  error?: string;
+  certificateNumber?: string;
+  reused?: boolean;
+}> {
+  const supabase = getSupabaseBrowserClient();
+  if (!supabase) {
+    return { ok: false, error: 'Supabase не настроен' };
+  }
+
+  const {
+    data: { session },
+  } = await supabase.auth.getSession();
+
+  if (!session?.access_token) {
+    return {
+      ok: false,
+      error: 'Войдите по email (magic link), чтобы получить сертификат.',
+    };
+  }
+
   try {
-    const response = await fetch('https://formsubmit.co/ajax/medyanikov@list.ru', {
+    const response = await fetch('/api/certificate', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        Accept: 'application/json',
+        Authorization: `Bearer ${session.access_token}`,
       },
       body: JSON.stringify({
-        email,
-        _replyto: email,
-        subject: '🏆 Золотой Детектор — запрос сертификата',
-        message: `Запрос сертификата.\n\nEmail: ${email}\nРезультат финального теста: ${meta.score}\nМудрость: ${meta.wisdom}%\nВремя: ${new Date().toLocaleString('ru-RU')}`,
+        email: payload.email.trim().toLowerCase(),
+        recipientName: payload.recipientName?.trim() || undefined,
       }),
     });
 
-    if (!response.ok) {
-      return { ok: false, error: 'Не удалось отправить. Попробуйте ещё раз.' };
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || !data.success) {
+      return {
+        ok: false,
+        error: data.error || 'Не удалось выдать сертификат. Попробуйте ещё раз.',
+      };
     }
-    return { ok: true };
+
+    return {
+      ok: true,
+      certificateNumber: data.certificateNumber as string | undefined,
+      reused: Boolean(data.reused),
+    };
   } catch {
     return { ok: false, error: 'Нет связи. Проверьте интернет и повторите отправку.' };
   }
