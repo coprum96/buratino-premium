@@ -1,18 +1,13 @@
 import { useState } from 'react';
 import { useGameStore } from '../store/gameStore';
-import { FaPlay, FaUniversity, FaRedo, FaEnvelope } from 'react-icons/fa';
+import { FaSearch, FaPlay, FaUniversity, FaRedo } from 'react-icons/fa';
 import { sessionAnalytics } from '../utils/sessionAnalytics';
 import { hasLocalProgress } from '../utils/localProgress';
-import { requestMagicLink } from '../utils/progressSync';
 
 export function StartScreen() {
   const { setPhase, incrementCitizensCount, hydrateLocalProgress, resetGame } = useGameStore();
   const [hasSave] = useState(() => hasLocalProgress());
   const [confirmReset, setConfirmReset] = useState(false);
-  const [showContinueDevice, setShowContinueDevice] = useState(false);
-  const [email, setEmail] = useState('');
-  const [linkStatus, setLinkStatus] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle');
-  const [linkError, setLinkError] = useState('');
 
   const startFresh = () => {
     sessionAnalytics.startSession();
@@ -35,19 +30,6 @@ export function StartScreen() {
     sessionAnalytics.startSession();
     incrementCitizensCount();
     setPhase('chapterMap');
-  };
-
-  const handleMagicLink = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setLinkStatus('sending');
-    setLinkError('');
-    const result = await requestMagicLink(email);
-    if (!result.ok) {
-      setLinkStatus('error');
-      setLinkError(result.error || 'Не удалось отправить');
-      return;
-    }
-    setLinkStatus('sent');
   };
 
   return (
@@ -74,12 +56,7 @@ export function StartScreen() {
         </div>
 
         <h1 className="text-4xl sm:text-5xl md:text-6xl lg:text-7xl font-bold mb-3 sm:mb-4 text-shadow-glow animate-float px-2 flex items-center justify-center gap-3 sm:gap-4">
-          <img
-            src="/favicon.svg"
-            alt=""
-            className="w-10 h-10 sm:w-12 sm:h-12 md:w-14 md:h-14 drop-shadow-lg"
-            aria-hidden="true"
-          />
+          <FaSearch className="text-yellow-400" />
           Золотой Детектор
         </h1>
 
@@ -89,7 +66,7 @@ export function StartScreen() {
 
         <p className="text-sm sm:text-base md:text-lg mb-8 sm:mb-10 opacity-90 max-w-2xl mx-auto px-4 leading-relaxed">
           Присоединяйся к приключению Буратино! Научись распознавать финансовое мошенничество и защищать свои
-          деньги. Первые 3 главы бесплатно.
+          деньги.
         </p>
 
         {hasSave ? (
@@ -120,42 +97,10 @@ export function StartScreen() {
         )}
 
         {confirmReset && (
-          <p className="text-sm opacity-80 mt-2">Локальный прогресс глав будет сброшен. Купленный доступ сохранится.</p>
+          <p className="text-sm opacity-80 mt-2">
+            Локальный прогресс глав будет сброшен. Купленный доступ сохранится.
+          </p>
         )}
-
-        <div className="mt-10 max-w-md mx-auto">
-          <button
-            className="text-sm underline opacity-80 hover:opacity-100 flex items-center gap-2 mx-auto"
-            onClick={() => setShowContinueDevice((v) => !v)}
-          >
-            <FaEnvelope />
-            Продолжить на другом устройстве
-          </button>
-
-          {showContinueDevice && (
-            <form onSubmit={handleMagicLink} className="mt-4 p-4 bg-white/10 rounded-xl text-left space-y-3">
-              <p className="text-sm opacity-90">
-                Введите email — пришлём magic link без пароля. После входа подтянем прогресс и доступ из
-                Supabase.
-              </p>
-              <input
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@email.com"
-                className="w-full px-4 py-3 rounded-xl bg-white/10 border-2 border-white/30 focus:border-primary focus:outline-none"
-              />
-              {linkError && <p className="text-danger text-sm">{linkError}</p>}
-              {linkStatus === 'sent' && (
-                <p className="text-success text-sm">Письмо отправлено. Откройте ссылку на этом устройстве.</p>
-              )}
-              <button type="submit" className="btn btn-secondary w-full" disabled={linkStatus === 'sending'}>
-                {linkStatus === 'sending' ? 'Отправляем…' : 'Получить ссылку'}
-              </button>
-            </form>
-          )}
-        </div>
       </div>
     </div>
   );
