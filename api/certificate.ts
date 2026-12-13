@@ -47,10 +47,13 @@ async function sendPdfEmail(opts: {
   pdfBytes: Uint8Array;
 }): Promise<void> {
   const apiKey = process.env.RESEND_API_KEY;
-  const from = process.env.RESEND_FROM_EMAIL || process.env.RESEND_FROM;
-  if (!apiKey || !from) {
+  const from =
+    process.env.RESEND_FROM_EMAIL ||
+    process.env.RESEND_FROM ||
+    'Золотой Детектор <behecon.spbu@spbu.ru>';
+  if (!apiKey) {
     throw Object.assign(
-      new Error('Отправка почты не настроена (RESEND_API_KEY / RESEND_FROM_EMAIL)'),
+      new Error('Отправка почты не настроена (RESEND_API_KEY)'),
       { status: 503 }
     );
   }
@@ -59,13 +62,14 @@ async function sendPdfEmail(opts: {
 
   const { error } = await resend.emails.send({
     from,
+    replyTo: 'behecon.spbu@spbu.ru',
     to: opts.to,
     subject: 'Сертификат «Золотой Детектор»',
     html: `
       <p>Здравствуйте${opts.recipientName ? `, ${opts.recipientName}` : ''}!</p>
       <p>Во вложении — ваш сертификат о прохождении игры «Золотой Детектор».</p>
       <p>Номер: <strong>${opts.certificateNumber}</strong></p>
-      <p>Письмо отправлено только для доставки сертификата.</p>
+      <p>Письмо отправлено от BehaviourTech / СПбГУ (behecon.spbu@spbu.ru).</p>
     `,
     attachments: [
       {
