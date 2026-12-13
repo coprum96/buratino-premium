@@ -3,12 +3,12 @@ import { useState } from 'react';
 interface CalculatorScenario {
   name: string;
   kind?: 'loan' | 'investment';
-  initialFee?: number; // фиксированная комиссия
-  monthlyFeePercent?: number; // ежемесячная комиссия в %
-  yearlyInterest?: number; // годовой процент
-  withdrawalFeePercent?: number; // комиссия за вывод в %
-  earlyWithdrawalPenalty?: number; // штраф за досрочный вывод в %
-  lockPeriodMonths?: number; // период блокировки в месяцах
+  initialFee?: number;
+  monthlyFeePercent?: number;
+  yearlyInterest?: number;
+  withdrawalFeePercent?: number;
+  earlyWithdrawalPenalty?: number;
+  lockPeriodMonths?: number;
   description: string;
 }
 
@@ -70,7 +70,6 @@ export function LossCalculator({ scenario }: LossCalculatorProps) {
         principal,
         overpay,
         totalDue,
-        formula: `${formatRub(principal)} × (1 + ${selectedScenario.yearlyInterest}% × ${months}/12) = ${formatRub(totalDue)}`,
       };
     }
 
@@ -116,7 +115,6 @@ export function LossCalculator({ scenario }: LossCalculatorProps) {
       netChange,
       changePercent,
       fees,
-      formula: `Итог = вложено − комиссии ± результат за срок`,
     };
   };
 
@@ -194,31 +192,27 @@ export function LossCalculator({ scenario }: LossCalculatorProps) {
 
       <div className="bg-white/5 rounded-xl p-4 sm:p-6 mb-6">
         {result.mode === 'loan' ? (
-          <>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-4">
-              <div className="bg-white/10 rounded-lg p-4 text-center border-2 border-white/20">
-                <div className="text-xs sm:text-sm opacity-80 mb-1">Получили</div>
-                <div className="text-xl sm:text-2xl font-bold text-success">
-                  {formatRub(result.principal)}
-                </div>
+          <div className="flex items-center justify-between gap-2">
+            <div className="text-center flex-1">
+              <div className="text-3xl sm:text-4xl mb-2">💸</div>
+              <div className="text-lg sm:text-xl font-bold text-success">
+                {formatRub(result.principal)}
               </div>
-              <div className="bg-danger/20 rounded-lg p-4 text-center border-2 border-danger/40">
-                <div className="text-xs sm:text-sm opacity-80 mb-1">Переплата</div>
-                <div className="text-xl sm:text-2xl font-bold text-danger">
-                  {formatRub(result.overpay)}
-                </div>
-              </div>
-              <div className="bg-danger/20 rounded-lg p-4 text-center border-2 border-danger/40">
-                <div className="text-xs sm:text-sm opacity-80 mb-1">К возврату</div>
-                <div className="text-xl sm:text-2xl font-bold text-danger">
-                  {formatRub(result.totalDue)}
-                </div>
-              </div>
+              <div className="text-xs sm:text-sm opacity-70">Взяли</div>
             </div>
-            <p className="text-sm sm:text-base text-center opacity-90 break-words">
-              Формула: <span className="font-semibold">{result.formula}</span>
-            </p>
-          </>
+            <div className="flex-shrink-0 mx-2 sm:mx-4">
+              <svg className="w-10 h-10 sm:w-14 sm:h-14 text-danger" fill="currentColor" viewBox="0 0 20 20">
+                <path fillRule="evenodd" d="M10.293 3.293a1 1 0 011.414 0l6 6a1 1 0 010 1.414l-6 6a1 1 0 01-1.414-1.414L14.586 11H3a1 1 0 110-2h11.586l-4.293-4.293a1 1 0 010-1.414z" clipRule="evenodd" />
+              </svg>
+            </div>
+            <div className="text-center flex-1">
+              <div className="text-3xl sm:text-4xl mb-2">💔</div>
+              <div className="text-lg sm:text-xl font-bold text-danger">
+                {formatRub(result.totalDue)}
+              </div>
+              <div className="text-xs sm:text-sm opacity-70">К возврату</div>
+            </div>
+          </div>
         ) : (
           <>
             <div className="flex items-center justify-between mb-6">
@@ -229,13 +223,11 @@ export function LossCalculator({ scenario }: LossCalculatorProps) {
                 </div>
                 <div className="text-xs sm:text-sm opacity-70">Вложили</div>
               </div>
-
               <div className="flex-shrink-0 mx-4">
                 <svg className="w-12 h-12 sm:w-16 sm:h-16 text-danger" fill="currentColor" viewBox="0 0 20 20">
                   <path fillRule="evenodd" d="M10.293 3.293a1 1 0 011.414 0l6 6a1 1 0 010 1.414l-6 6a1 1 0 01-1.414-1.414L14.586 11H3a1 1 0 110-2h11.586l-4.293-4.293a1 1 0 010-1.414z" clipRule="evenodd" />
                 </svg>
               </div>
-
               <div className="text-center flex-1">
                 <div className="text-3xl sm:text-4xl mb-2">💔</div>
                 <div className="text-lg sm:text-xl font-bold text-danger">
@@ -245,7 +237,7 @@ export function LossCalculator({ scenario }: LossCalculatorProps) {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-4">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div className="bg-danger/20 rounded-lg p-4 text-center border-2 border-danger/40">
                 <div className="text-2xl sm:text-3xl font-bold text-danger mb-1">
                   {result.netChange <= 0
@@ -256,7 +248,6 @@ export function LossCalculator({ scenario }: LossCalculatorProps) {
                   {result.netChange <= 0 ? 'Потери' : 'Прирост'}
                 </div>
               </div>
-
               <div className="bg-danger/20 rounded-lg p-4 text-center border-2 border-danger/40">
                 <div className="text-2xl sm:text-3xl font-bold text-danger mb-1">
                   {result.changePercent <= 0
@@ -267,7 +258,6 @@ export function LossCalculator({ scenario }: LossCalculatorProps) {
                   {result.changePercent <= 0 ? 'Процент потерь' : 'Процент прироста'}
                 </div>
               </div>
-
               <div className="bg-danger/20 rounded-lg p-4 text-center border-2 border-danger/40">
                 <div className="text-2xl sm:text-3xl font-bold text-danger mb-1">
                   {formatRub(result.fees)}
@@ -275,9 +265,6 @@ export function LossCalculator({ scenario }: LossCalculatorProps) {
                 <div className="text-xs sm:text-sm opacity-90">Комиссии</div>
               </div>
             </div>
-            <p className="text-sm sm:text-base text-center opacity-90 break-words">
-              Формула: <span className="font-semibold">{result.formula}</span>
-            </p>
           </>
         )}
       </div>
