@@ -1,6 +1,13 @@
 import { useState } from 'react';
-import { FaLock, FaGift, FaCreditCard, FaCheckCircle, FaTimesCircle } from 'react-icons/fa';
-import { initiatePurchase } from '../utils/accessControl';
+import { FaLock, FaGift, FaCreditCard, FaCheckCircle, FaTimesCircle, FaEnvelope } from 'react-icons/fa';
+import {
+  FULL_ACCESS_PRICE_LABEL,
+  initiatePurchase,
+  rememberPendingPromo,
+  clearPendingPromo,
+} from '../utils/accessControl';
+import { requestMagicLink } from '../utils/progressSync';
+import { useGameStore } from '../store/gameStore';
 
 interface PaywallProps {
   onClose?: () => void;
@@ -8,59 +15,91 @@ interface PaywallProps {
 }
 
 export function Paywall({ onClose, onAccessGranted }: PaywallProps) {
+  const userId = useGameStore((s) => s.userId);
   const [promoCode, setPromoCode] = useState('');
   const [promoError, setPromoError] = useState('');
   const [promoSuccess, setPromoSuccess] = useState(false);
   const [isActivating, setIsActivating] = useState(false);
   const [isPurchasing, setIsPurchasing] = useState(false);
+  const [purchaseError, setPurchaseError] = useState('');
+  const [needsEmail, setNeedsEmail] = useState(false);
+  const [email, setEmail] = useState('');
+  const [emailStatus, setEmailStatus] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle');
+  const [emailError, setEmailError] = useState('');
 
   const handlePromoSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    
+
     if (!promoCode.trim()) {
       setPromoError('Введите промокод');
       return;
     }
-    
+
     setIsActivating(true);
     setPromoError('');
-    
-    // Имитация небольшой задержки для UX
-    await new Promise(resolve => setTimeout(resolve, 300));
-    
-    // Проверка промокода через store
-    const { useGameStore } = await import('../store/gameStore');
-    const result = useGameStore.getState().activatePromoCode(promoCode);
-    
+
+    const result = await useGameStore.getState().activatePromoCode(promoCode);
     setIsActivating(false);
-    
+
     if (result.success) {
+      clearPendingPromo();
       setPromoSuccess(true);
-      
-      // Показываем сообщение об успехе 2 секунды, потом продолжаем игру
-      setTimeout(() => {
-        onAccessGranted('promo');
-      }, 2000);
-    } else {
-      setPromoError(result.error || 'Неверный промокод');
-      setPromoCode('');
+      setTimeout(() => onAccessGranted('promo'), 1600);
+      return;
     }
+
+    if (/авторизац|войдите|email/i.test(result.error || '')) {
+      rememberPendingPromo(promoCode);
+      setNeedsEmail(true);
+      setPromoError('Чтобы привязать промокод к аккаунту, введите email — пришлём ссылку для входа.');
+      return;
+    }
+
+    setPromoError(result.error || 'Неверный промокод');
+  };
+
+  const handleMagicLink = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!email.trim()) {
+      setEmailError('Введите email');
+      return;
+    }
+
+    if (promoCode.trim()) {
+      rememberPendingPromo(promoCode);
+    }
+    setEmailStatus('sending');
+    setEmailError('');
+
+    const result = await requestMagicLink(email);
+    if (!result.ok) {
+      setEmailStatus('error');
+      setEmailError(result.error || 'Не удалось отправить ссылку');
+      return;
+    }
+
+    setEmailStatus('sent');
   };
 
   const handlePurchase = async () => {
     setIsPurchasing(true);
-    
+    setPurchaseError('');
+
     try {
       const result = await initiatePurchase();
-      
-      if (result.success) {
-        onAccessGranted('paid');
-      } else {
-        alert(result.error || 'Ошибка при оплате');
+
+      if (result.success && result.confirmationUrl) {
+        window.location.href = result.confirmationUrl;
+        return;
       }
+
+      setPurchaseError(
+        result.error ||
+          'Оплата пока настраивается. Можно открыть доступ промокодом BURATINO или вернуться позже.'
+      );
     } catch (error) {
       console.error('Purchase error:', error);
-      alert('Произошла ошибка. Попробуйте позже.');
+      setPurchaseError('Произошла ошибка. Попробуйте позже или используйте промокод.');
     } finally {
       setIsPurchasing(false);
     }
@@ -74,16 +113,10 @@ export function Paywall({ onClose, onAccessGranted }: PaywallProps) {
             <div className="text-8xl mb-6 animate-bounce">
               <FaCheckCircle className="text-success mx-auto" />
             </div>
-            <h1 className="text-4xl sm:text-5xl font-bold mb-4 text-success">
-              Промокод активирован!
-            </h1>
+            <h1 className="text-4xl sm:text-5xl font-bold mb-4 text-success">Промокод активирован!</h1>
             <p className="text-xl sm:text-2xl mb-6 opacity-90">
-              Все уровни разблокированы. Продолжайте игру!
+              Все 8 глав разблокированы. Доступ привязан к аккаунту.
             </p>
-            <div className="inline-flex items-center gap-2 text-lg text-success">
-              <FaGift className="animate-pulse" />
-              Полный доступ ко всем главам
-            </div>
           </div>
         </div>
       </div>
@@ -94,49 +127,35 @@ export function Paywall({ onClose, onAccessGranted }: PaywallProps) {
     <div className="min-h-screen flex items-center justify-center px-4 py-8 bg-gradient-to-br from-primary via-secondary to-accent">
       <div className="container max-w-3xl mx-auto">
         <div className="glass-card animate-scale-in">
-          {/* Header */}
           <div className="text-center mb-8">
             <div className="text-6xl sm:text-7xl mb-4">
               <FaLock className="text-secondary mx-auto animate-float" />
             </div>
-            <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold mb-4">
-              Дальше — уровни Буратино<br />только с полным доступом
-            </h1>
+            <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold mb-4">Открыть остальные главы</h1>
             <p className="text-lg sm:text-xl opacity-90 max-w-2xl mx-auto">
-              Пройдите все главы, мини-игры и тесты про финансовую безопасность
+              <strong>3 главы бесплатно</strong>. Остальные <strong>5 глав</strong> открываются покупкой или
+              промокодом.
             </p>
           </div>
 
-          {/* Benefits */}
           <div className="mb-8 p-6 bg-white/10 rounded-xl">
-            <h3 className="text-2xl font-bold mb-4 text-center">
-              Что вас ждёт:
-            </h3>
+            <h3 className="text-2xl font-bold mb-4 text-center">Что входит в полный доступ:</h3>
             <ul className="space-y-3 text-base sm:text-lg">
               <li className="flex items-start gap-3">
                 <FaCheckCircle className="text-success flex-shrink-0 mt-1" />
-                <span>5+ глав с захватывающим сюжетом</span>
+                <span>Все 8 глав, мини-игры и финальный тест</span>
               </li>
               <li className="flex items-start gap-3">
                 <FaCheckCircle className="text-success flex-shrink-0 mt-1" />
-                <span>Интерактивные мини-игры (калькулятор, детектор лжи, микроскоп договоров)</span>
+                <span>Сертификат после прохождения</span>
               </li>
               <li className="flex items-start gap-3">
                 <FaCheckCircle className="text-success flex-shrink-0 mt-1" />
-                <span>Практические техники защиты от мошенников</span>
-              </li>
-              <li className="flex items-start gap-3">
-                <FaCheckCircle className="text-success flex-shrink-0 mt-1" />
-                <span>Финальный тест и сертификат знаний</span>
-              </li>
-              <li className="flex items-start gap-3">
-                <FaCheckCircle className="text-success flex-shrink-0 mt-1" />
-                <span>Обучающие материалы по финансовой грамотности</span>
+                <span>Восстановление доступа на другом устройстве через email</span>
               </li>
             </ul>
           </div>
 
-          {/* Purchase Button */}
           <div className="mb-8">
             <button
               onClick={handlePurchase}
@@ -144,83 +163,111 @@ export function Paywall({ onClose, onAccessGranted }: PaywallProps) {
               className="btn btn-primary w-full text-xl sm:text-2xl py-4 sm:py-5 flex items-center justify-center gap-3"
             >
               <FaCreditCard className="text-2xl" />
-              {isPurchasing ? 'Обработка...' : 'Купить доступ'}
+              {isPurchasing ? 'Переход к оплате...' : `Купить доступ — ${FULL_ACCESS_PRICE_LABEL}`}
             </button>
             <p className="text-center mt-3 text-sm opacity-70">
-              Интеграция оплаты в разработке
+              Кнопка ведёт на реальную оплату (ЮKassa). Если касса ещё не отвечает — используйте промокод.
             </p>
+            {purchaseError && (
+              <div className="mt-3 flex items-center justify-center gap-2 text-danger text-sm sm:text-base">
+                <FaTimesCircle />
+                <span>{purchaseError}</span>
+              </div>
+            )}
           </div>
 
-          {/* Divider */}
           <div className="flex items-center gap-4 mb-8">
             <div className="flex-1 h-px bg-white/30"></div>
             <span className="text-sm opacity-70">или</span>
             <div className="flex-1 h-px bg-white/30"></div>
           </div>
 
-          {/* Promo Code Section */}
           <div className="mb-6">
             <h3 className="text-xl font-bold mb-4 text-center flex items-center justify-center gap-2">
               <FaGift className="text-secondary" />
-              Есть промокод?
+              Промокод
             </h3>
-            
+
             <form onSubmit={handlePromoSubmit} className="space-y-4">
-              <div>
-                <input
-                  type="text"
-                  value={promoCode}
-                  onChange={(e) => {
-                    setPromoCode(e.target.value);
-                    setPromoError('');
-                  }}
-                  placeholder="Введите промокод"
-                  disabled={isActivating}
-                  className="w-full px-4 py-3 sm:px-5 sm:py-4 text-lg bg-white/10 border-2 border-white/30 rounded-xl 
-                           focus:border-secondary focus:outline-none transition-all
-                           disabled:opacity-50 disabled:cursor-not-allowed
-                           placeholder:text-white/50"
-                  autoComplete="off"
-                />
-                
-                {promoError && (
-                  <div className="mt-2 flex items-center gap-2 text-danger text-sm sm:text-base animate-slide-in-bottom">
-                    <FaTimesCircle />
-                    <span>{promoError}</span>
-                  </div>
-                )}
-              </div>
+              <input
+                type="text"
+                value={promoCode}
+                onChange={(e) => {
+                  setPromoCode(e.target.value);
+                  setPromoError('');
+                }}
+                placeholder="Например, BURATINO"
+                disabled={isActivating}
+                className="w-full px-4 py-3 sm:px-5 sm:py-4 text-lg bg-white/10 border-2 border-white/30 rounded-xl 
+                         focus:border-secondary focus:outline-none transition-all
+                         disabled:opacity-50 disabled:cursor-not-allowed
+                         placeholder:text-white/50"
+                autoComplete="off"
+              />
+
+              {promoError && (
+                <div className="flex items-center gap-2 text-danger text-sm sm:text-base">
+                  <FaTimesCircle />
+                  <span>{promoError}</span>
+                </div>
+              )}
 
               <button
                 type="submit"
                 disabled={isActivating || !promoCode.trim()}
-                className="btn btn-secondary w-full text-lg sm:text-xl py-3 sm:py-4
-                         disabled:opacity-50 disabled:cursor-not-allowed"
+                className="btn btn-secondary w-full text-lg sm:text-xl py-3 sm:py-4 disabled:opacity-50"
               >
-                {isActivating ? (
-                  <span className="flex items-center justify-center gap-2">
-                    <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-                    Проверка...
-                  </span>
-                ) : (
-                  'Активировать промокод'
-                )}
+                {isActivating ? 'Проверка на сервере...' : 'Активировать промокод'}
               </button>
             </form>
 
             <p className="text-center mt-4 text-sm opacity-70">
-              Промокод даёт полный доступ ко всем главам игры
+              Код проверяется на сервере (регистр не важен) и привязывается к аккаунту.
+              {userId ? ' Вы уже вошли — активация сохранится.' : ''}
             </p>
           </div>
 
-          {/* Back button (optional) */}
+          {(needsEmail || !userId) && (
+            <div className="mb-6 p-4 bg-white/10 rounded-xl border border-white/20">
+              <h4 className="font-bold mb-2 flex items-center gap-2">
+                <FaEnvelope />
+                Вход по email (без пароля)
+              </h4>
+              <p className="text-sm opacity-80 mb-3">
+                Нужен, чтобы промокод и покупка восстанавливались на другом устройстве.
+              </p>
+              <form onSubmit={handleMagicLink} className="space-y-3">
+                <input
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="you@email.com"
+                  className="w-full px-4 py-3 text-base bg-white/10 border-2 border-white/30 rounded-xl focus:border-secondary focus:outline-none"
+                />
+                {emailError && <p className="text-danger text-sm">{emailError}</p>}
+                {emailStatus === 'sent' && (
+                  <p className="text-success text-sm">
+                    Ссылка отправлена. Откройте письмо и вернитесь в игру — промокод активируется автоматически.
+                  </p>
+                )}
+                <button
+                  type="submit"
+                  disabled={emailStatus === 'sending'}
+                  className="btn bg-white/20 w-full disabled:opacity-50"
+                >
+                  {emailStatus === 'sending' ? 'Отправляем…' : 'Получить magic link'}
+                </button>
+              </form>
+            </div>
+          )}
+
           {onClose && (
             <div className="text-center mt-6">
               <button
                 onClick={onClose}
                 className="text-white/70 hover:text-white transition-colors text-sm underline"
               >
-                ← Вернуться к карте глав
+                ← Вернуться к карте глав (бесплатные 1–3 остаются доступны)
               </button>
             </div>
           )}
@@ -229,4 +276,3 @@ export function Paywall({ onClose, onAccessGranted }: PaywallProps) {
     </div>
   );
 }
-

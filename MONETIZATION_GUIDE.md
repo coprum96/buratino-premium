@@ -151,58 +151,20 @@ if (!checkLevelAccess(nextLevelId)) {
 
 ## 💳 ИНТЕГРАЦИЯ ПЛАТЁЖНОЙ СИСТЕМЫ
 
-### Текущее состояние:
+### Реализовано: ЮKassa (redirect)
+
+См. подробности в `PAYMENTS_YOOKASSA.md`.
+
+- `POST /api/payment/create` — создание платежа
+- `GET /api/payment/status` — проверка после возврата
+- `POST /api/payment/webhook` — уведомления ЮKassa
+- Доступ сохраняется в `localStorage`
+
 ```typescript
-// src/utils/accessControl.ts
-export async function initiatePurchase() {
-  console.log('🔒 TODO: integrate payment system');
-  return { success: false, error: 'Интеграция в разработке' };
+const result = await initiatePurchase();
+if (result.success && result.confirmationUrl) {
+  window.location.href = result.confirmationUrl;
 }
-```
-
-### План интеграции (например, ЮKassa):
-
-```typescript
-export async function initiatePurchase(): Promise<{ success: boolean }> {
-  try {
-    const response = await fetch('/api/payment/create', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        amount: 299, // Цена в рублях
-        product: 'full_access',
-        description: 'Полный доступ к игре "Золотой Детектор"'
-      })
-    });
-    
-    const { paymentUrl } = await response.json();
-    
-    // Редирект на страницу оплаты
-    window.location.href = paymentUrl;
-    
-    return { success: true };
-  } catch (error) {
-    console.error('Payment error:', error);
-    return { success: false, error: 'Ошибка при создании платежа' };
-  }
-}
-```
-
-### Callback после оплаты:
-
-```typescript
-// В App.tsx или отдельном компоненте
-useEffect(() => {
-  // Проверка параметров URL после возврата с платёжной системы
-  const urlParams = new URLSearchParams(window.location.search);
-  const paymentSuccess = urlParams.get('payment') === 'success';
-  
-  if (paymentSuccess) {
-    setAccessStatus('paid');
-    // Очистка URL
-    window.history.replaceState({}, '', window.location.pathname);
-  }
-}, []);
 ```
 
 ---

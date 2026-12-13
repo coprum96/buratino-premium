@@ -12,7 +12,7 @@ import { LieDetector } from './LieDetector';
 import { sessionAnalytics } from '../utils/sessionAnalytics';
 
 export function DialogueScene() {
-  const { currentLevel, currentDialogue, addWisdom, addCoins, setCurrentDialogue, setPhase, completeLevel, checkLevelAccess, setPendingLevel } = useGameStore();
+  const { currentLevel, currentDialogue, addWisdom, addCoins, setCurrentDialogue, setPhase, completeLevel, trackScene, checkLevelAccess, setPendingLevel } = useGameStore();
   const [displayedText, setDisplayedText] = useState('');
   const [isTyping, setIsTyping] = useState(true);
   const [showChoices, setShowChoices] = useState(false);
@@ -92,10 +92,13 @@ export function DialogueScene() {
     }
     
     setTimeout(() => {
+      trackScene();
+
       if (choice.nextLevel) {
-        completeLevel(currentLevel);
+        // Глава завершается после квиза (одна глава = +1), здесь только переход к тесту
         setPhase('quiz');
       } else if (choice.nextPhase === 'posttest') {
+        completeLevel(currentLevel);
         setPhase('postTest');
       } else if (choice.next !== undefined) {
         setCurrentDialogue(choice.next);
@@ -108,16 +111,13 @@ export function DialogueScene() {
             setPhase('quiz');
           } else {
             completeLevel(currentLevel);
-            
-            // Проверка доступа к следующему уровню (монетизация)
+
             const nextLevelId = currentLevel + 1;
-            
+
             if (!checkLevelAccess(nextLevelId)) {
-              // Следующий уровень заблокирован - показываем paywall
               setPendingLevel(nextLevelId);
               setPhase('paywall');
             } else {
-              // Доступ есть - переходим к следующему уровню
               useGameStore.getState().nextLevel();
             }
           }

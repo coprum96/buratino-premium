@@ -12,29 +12,55 @@ export function QuizScreen() {
   const [showResult, setShowResult] = useState(false);
   const [selectedAnswer, setSelectedAnswer] = useState<number | null>(null);
   const [showExplanation, setShowExplanation] = useState(false);
-  
+
   const level = levels[currentLevel];
   const questions = level?.quiz || [];
   const question = questions[currentQuestion];
-  
-  // ПОЛНЫЙ СБРОС состояния при смене вопроса
+  const noQuiz = !level || questions.length === 0;
+
   useEffect(() => {
     setSelectedAnswer(null);
     setShowExplanation(false);
   }, [currentQuestion]);
-  
-  if (!level || questions.length === 0) {
+
+  const handleComplete = () => {
+    completeLevel(currentLevel);
+
+    const nextLevelId = currentLevel + 1;
+
+    if (!checkLevelAccess(nextLevelId)) {
+      setPendingLevel(nextLevelId);
+      setPhase('paywall');
+      return;
+    }
+
+    useGameStore.getState().nextLevel();
+  };
+
+  useEffect(() => {
+    if (!noQuiz) return;
     handleComplete();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- run once when chapter has no quiz
+  }, [noQuiz]);
+
+  if (noQuiz) {
     return null;
   }
-  
+
+  const goNext = () => {
+    if (currentQuestion < questions.length - 1) {
+      setCurrentQuestion(currentQuestion + 1);
+    } else {
+      setShowResult(true);
+    }
+  };
+
   const handleAnswer = (answerIndex: number) => {
     if (selectedAnswer !== null) return;
-    
+
     setSelectedAnswer(answerIndex);
     const isCorrect = answerIndex === question.correct;
-    
-    // Отслеживаем ответ для исследования
+
     sessionAnalytics.trackQuizAnswer(
       currentLevel,
       currentQuestion,
@@ -42,7 +68,7 @@ export function QuizScreen() {
       question.options[answerIndex],
       isCorrect
     );
-    
+
     if (isCorrect) {
       setScore(score + 1);
       if (question.reward) {
@@ -50,39 +76,13 @@ export function QuizScreen() {
       }
       createParticleBurst('✨', 5);
     }
-    
+
     setShowExplanation(true);
-    
-    // Увеличено время с 3000 до 5000ms (5 секунд)
-    setTimeout(() => {
-      if (currentQuestion < questions.length - 1) {
-        setCurrentQuestion(currentQuestion + 1);
-      } else {
-        setShowResult(true);
-      }
-    }, 5000);
   };
-  
-  function handleComplete() {
-    completeLevel(currentLevel);
-    
-    // Проверка доступа к следующему уровню (монетизация)
-    const nextLevelId = currentLevel + 1;
-    
-    if (!checkLevelAccess(nextLevelId)) {
-      // Следующий уровень заблокирован - показываем paywall
-      setPendingLevel(nextLevelId);
-      setPhase('paywall');
-      return;
-    }
-    
-    // Доступ есть - переходим к следующему уровню
-    useGameStore.getState().nextLevel();
-  }
-  
+
   if (showResult) {
     const percentage = Math.round((score / questions.length) * 100);
-    
+
     return (
       <div className="min-h-screen pt-28 pb-10 flex items-center justify-center">
         <div className="container max-w-2xl mx-auto px-5">
@@ -95,17 +95,24 @@ export function QuizScreen() {
               Правильных ответов: {score} из {questions.length}
             </p>
             <p className="text-2xl mb-6">{percentage}%</p>
-            
+
             <div className="text-2xl p-4 bg-primary/30 rounded-xl mb-8 flex items-center justify-center gap-3">
-              {percentage >= 80 ? <><FaTrophy className="text-yellow-400" /> Отлично!</> : 
-               percentage >= 60 ? <><FaBullseye className="text-blue-400" /> Хорошо!</> : 
-               <><FaBook className="text-purple-400" /> Продолжай учиться!</>}
+              {percentage >= 80 ? (
+                <>
+                  <FaTrophy className="text-yellow-400" /> Отлично!
+                </>
+              ) : percentage >= 60 ? (
+                <>
+                  <FaBullseye className="text-blue-400" /> Хорошо!
+                </>
+              ) : (
+                <>
+                  <FaBook className="text-purple-400" /> Продолжай учиться!
+                </>
+              )}
             </div>
-            
-            <button 
-              className="btn btn-primary flex items-center gap-2 mx-auto"
-              onClick={handleComplete}
-            >
+
+            <button className="btn btn-primary flex items-center gap-2 mx-auto" onClick={handleComplete}>
               <FaArrowRight />
               Продолжить
             </button>
@@ -114,7 +121,7 @@ export function QuizScreen() {
       </div>
     );
   }
-  
+
   return (
     <div className="min-h-screen pt-24 pb-10 flex items-center justify-center">
       <div className="container max-w-3xl mx-auto px-4 sm:px-5">
@@ -123,17 +130,17 @@ export function QuizScreen() {
           <p className="text-base sm:text-lg mb-4 sm:mb-6 opacity-80">
             Вопрос {currentQuestion + 1} из {questions.length}
           </p>
-          
+
           <h3 className="text-lg sm:text-2xl mb-6 sm:mb-8 leading-relaxed break-words word-wrap">
             {question.text}
           </h3>
-          
+
           <div className="space-y-3 sm:space-y-4">
             {question.options.map((option, index) => {
               const isSelected = selectedAnswer === index;
               const isCorrect = index === question.correct;
               const showStatus = selectedAnswer !== null;
-              
+
               let bgColor = 'bg-white/15';
               if (showStatus) {
                 if (isSelected && isCorrect) {
@@ -144,7 +151,7 @@ export function QuizScreen() {
                   bgColor = 'bg-success/20 border-success';
                 }
               }
-              
+
               return (
                 <button
                   key={`${currentQuestion}-${index}`}
@@ -159,19 +166,29 @@ export function QuizScreen() {
                   </span>
                   <span className="flex-1 break-words word-wrap leading-relaxed">{option}</span>
                   {showStatus && isCorrect && <FaCheckCircle className="text-2xl sm:text-3xl flex-shrink-0 text-success" />}
-                  {showStatus && isSelected && !isCorrect && <FaTimesCircle className="text-2xl sm:text-3xl flex-shrink-0 text-danger" />}
+                  {showStatus && isSelected && !isCorrect && (
+                    <FaTimesCircle className="text-2xl sm:text-3xl flex-shrink-0 text-danger" />
+                  )}
                 </button>
               );
             })}
           </div>
-          
-          {showExplanation && question.explanation && (
-            <div className="mt-6 p-4 sm:p-5 bg-primary/20 border-2 border-primary/40 rounded-xl animate-slide-in-bottom">
-              <div className="text-lg sm:text-xl font-bold mb-2 break-words flex items-center gap-2">
-                <FaBook className="text-primary" />
-                Объяснение:
-              </div>
-              <p className="text-base sm:text-lg break-words word-wrap leading-relaxed">{question.explanation}</p>
+
+          {showExplanation && (
+            <div className="mt-6 space-y-4">
+              {question.explanation && (
+                <div className="p-4 sm:p-5 bg-primary/20 border-2 border-primary/40 rounded-xl animate-slide-in-bottom">
+                  <div className="text-lg sm:text-xl font-bold mb-2 break-words flex items-center gap-2">
+                    <FaBook className="text-primary" />
+                    Объяснение:
+                  </div>
+                  <p className="text-base sm:text-lg break-words word-wrap leading-relaxed">{question.explanation}</p>
+                </div>
+              )}
+              <button className="btn btn-primary w-full flex items-center justify-center gap-2" onClick={goNext}>
+                <FaArrowRight />
+                Дальше
+              </button>
             </div>
           )}
         </div>
@@ -179,4 +196,3 @@ export function QuizScreen() {
     </div>
   );
 }
-
