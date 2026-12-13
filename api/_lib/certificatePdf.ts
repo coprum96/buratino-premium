@@ -11,15 +11,16 @@ export type CertificatePdfInput = {
   issuedAt: Date;
 };
 
-// Palette: SPbGU academic blue + game purple/gold
-const spbguBlue = rgb(0.0, 0.2, 0.45);
-const spbguBlueSoft = rgb(0.85, 0.9, 0.96);
-const gamePurple = rgb(0.58, 0.2, 0.92); // #9333EA
-const gameGold = rgb(0.96, 0.62, 0.04); // #F59E0B
-const goldDark = rgb(0.72, 0.45, 0.05);
-const ink = rgb(0.12, 0.14, 0.22);
-const muted = rgb(0.35, 0.38, 0.48);
-const paper = rgb(0.99, 0.98, 0.96);
+// Modern SPbGU × game palette (Figma-style)
+const navy = rgb(0.0, 0.12, 0.28);
+const navyDeep = rgb(0.02, 0.08, 0.2);
+const softBlue = rgb(0.9, 0.93, 0.97);
+const purple = rgb(0.55, 0.18, 0.88); // #8C2EE0
+const gold = rgb(0.95, 0.7, 0.18); // #F2B22E
+const goldDark = rgb(0.72, 0.48, 0.08);
+const ink = rgb(0.1, 0.12, 0.2);
+const muted = rgb(0.4, 0.43, 0.52);
+const paper = rgb(0.995, 0.99, 0.98);
 const white = rgb(1, 1, 1);
 
 function loadFont(fileName: string): Uint8Array {
@@ -58,45 +59,67 @@ function drawCentered(
   page.drawText(text, { x: width / 2 - tw / 2, y, size, font, color });
 }
 
-function drawCornerOrnament(page: PDFPage, x: number, y: number, flipX: boolean, flipY: boolean) {
-  const len = 28;
-  const thick = 2.2;
+function drawCorner(page: PDFPage, x: number, y: number, flipX: boolean, flipY: boolean) {
+  const len = 32;
+  const t = 2.4;
   const dx = flipX ? -1 : 1;
   const dy = flipY ? -1 : 1;
   page.drawRectangle({
     x: flipX ? x - len : x,
-    y: flipY ? y - thick : y,
+    y: flipY ? y - t : y,
     width: len,
-    height: thick,
-    color: gameGold,
+    height: t,
+    color: gold,
   });
   page.drawRectangle({
-    x: flipX ? x - thick : x,
+    x: flipX ? x - t : x,
     y: flipY ? y - len : y,
-    width: thick,
+    width: t,
     height: len,
-    color: gameGold,
+    color: gold,
   });
   page.drawCircle({
-    x: x + dx * 4,
-    y: y + dy * 4,
-    size: 2.5,
-    color: gamePurple,
+    x: x + dx * 5,
+    y: y + dy * 5,
+    size: 3.2,
+    color: purple,
   });
 }
 
-function drawDetectorSeal(page: PDFPage, cx: number, cy: number) {
-  page.drawCircle({ x: cx, y: cy, size: 38, color: spbguBlueSoft, borderColor: gameGold, borderWidth: 2.5 });
-  page.drawCircle({ x: cx, y: cy, size: 30, borderColor: gamePurple, borderWidth: 1.5 });
-  // Magnifying-glass stylized mark
-  page.drawCircle({ x: cx - 3, y: cy + 4, size: 11, borderColor: goldDark, borderWidth: 2.2 });
+function drawSeal(page: PDFPage, cx: number, cy: number) {
+  // Outer gold medallion
+  page.drawCircle({ x: cx, y: cy, size: 42, color: gold, borderColor: goldDark, borderWidth: 1.5 });
+  page.drawCircle({ x: cx, y: cy, size: 36, color: softBlue, borderColor: navy, borderWidth: 1.2 });
+  page.drawCircle({ x: cx, y: cy, size: 30, borderColor: purple, borderWidth: 1.8 });
+  // Magnifier
+  page.drawCircle({ x: cx - 2, y: cy + 5, size: 12, borderColor: navy, borderWidth: 2.4 });
   page.drawRectangle({
-    x: cx + 4,
+    x: cx + 6,
     y: cy - 14,
-    width: 12,
-    height: 2.4,
-    color: goldDark,
-    rotate: degrees(-40),
+    width: 14,
+    height: 2.6,
+    color: navy,
+    rotate: degrees(-42),
+  });
+  // Ribbon tails
+  page.drawRectangle({ x: cx - 14, y: cy - 58, width: 10, height: 22, color: purple, rotate: degrees(12) });
+  page.drawRectangle({ x: cx + 4, y: cy - 58, width: 10, height: 22, color: purple, rotate: degrees(-12) });
+  page.drawRectangle({ x: cx - 14, y: cy - 58, width: 10, height: 22, color: gold, rotate: degrees(12) });
+}
+
+function drawDiamondDivider(page: PDFPage, cy: number) {
+  const { width } = page.getSize();
+  const mid = width / 2;
+  page.drawRectangle({ x: mid - 110, y: cy, width: 90, height: 1.4, color: gold });
+  page.drawRectangle({ x: mid + 20, y: cy, width: 90, height: 1.4, color: gold });
+  // Diamond
+  page.drawRectangle({
+    x: mid - 5,
+    y: cy - 3.5,
+    width: 10,
+    height: 10,
+    color: gold,
+    rotate: degrees(45),
   });
 }
 
@@ -115,110 +138,107 @@ export async function buildCertificatePdf(input: CertificatePdfInput): Promise<U
   const page = pdf.addPage([842, 595]); // landscape A4
   const { width, height } = page.getSize();
 
-  // Paper + soft university wash at top
+  // Paper
   page.drawRectangle({ x: 0, y: 0, width, height, color: paper });
-  page.drawRectangle({ x: 0, y: height - 90, width, height: 90, color: spbguBlueSoft });
-  page.drawRectangle({ x: 0, y: 0, width, height: 52, color: spbguBlue });
 
-  // Outer academic frame
+  // Soft top wash
+  page.drawRectangle({ x: 0, y: height - 100, width, height: 100, color: softBlue });
+
+  // Footer bar
+  page.drawRectangle({ x: 0, y: 0, width, height: 48, color: navyDeep });
+
+  // Outer navy frame
   page.drawRectangle({
-    x: 22,
-    y: 22,
-    width: width - 44,
-    height: height - 44,
-    borderColor: spbguBlue,
-    borderWidth: 2.5,
+    x: 20,
+    y: 56,
+    width: width - 40,
+    height: height - 76,
+    borderColor: navy,
+    borderWidth: 2.2,
   });
-  // Inner gold game frame
+  // Inner gold frame
   page.drawRectangle({
-    x: 34,
-    y: 34,
-    width: width - 68,
-    height: height - 68,
-    borderColor: gameGold,
-    borderWidth: 1.5,
-  });
-
-  // Corner ornaments
-  drawCornerOrnament(page, 48, height - 48, false, true);
-  drawCornerOrnament(page, width - 48, height - 48, true, true);
-  drawCornerOrnament(page, 48, 48, false, false);
-  drawCornerOrnament(page, width - 48, 48, true, false);
-
-  // Header — SPbGU
-  drawCentered(page, fontBold, 'САНКТ-ПЕТЕРБУРГСКИЙ ГОСУДАРСТВЕННЫЙ УНИВЕРСИТЕТ', height - 58, 11, spbguBlue);
-  drawCentered(page, fontRegular, 'при поддержке образовательных инициатив BehaviourTech', height - 76, 9, muted);
-
-  // Accent line
-  page.drawRectangle({
-    x: width / 2 - 120,
-    y: height - 92,
-    width: 240,
-    height: 2,
-    color: gameGold,
+    x: 30,
+    y: 66,
+    width: width - 60,
+    height: height - 96,
+    borderColor: gold,
+    borderWidth: 1.3,
   });
 
-  // Game brand
-  drawCentered(page, fontBold, 'ЗОЛОТОЙ ДЕТЕКТОР', height - 125, 26, gamePurple);
-  drawCentered(page, fontRegular, 'Сертификат о прохождении образовательной игры', height - 152, 14, ink);
+  drawCorner(page, 44, height - 44, false, true);
+  drawCorner(page, width - 44, height - 44, true, true);
+  drawCorner(page, 44, 78, false, false);
+  drawCorner(page, width - 44, 78, true, false);
+
+  // Header partners
+  drawCentered(page, fontBold, 'СПбГУ  ·  BehaviourTech', height - 52, 11, navy);
   drawCentered(
     page,
     fontRegular,
-    'по защите от финансового мошенничества',
-    height - 172,
-    12,
+    'Санкт-Петербургский государственный университет',
+    height - 70,
+    9,
     muted
   );
 
+  // Brand title
+  drawCentered(page, fontBold, 'ЗОЛОТОЙ ДЕТЕКТОР', height - 118, 30, purple);
+  drawDiamondDivider(page, height - 136);
+
+  drawCentered(page, fontRegular, 'Сертификат о прохождении образовательной игры', height - 162, 13, ink);
+  drawCentered(page, fontRegular, 'по защите от финансового мошенничества', height - 182, 11, muted);
+
   // Seal
-  drawDetectorSeal(page, width - 110, height / 2 + 10);
+  drawSeal(page, width - 118, height / 2 + 8);
 
   // Body
   drawCentered(page, fontRegular, 'Настоящим подтверждается, что', height - 220, 12, muted);
-  drawCentered(page, fontBold, input.recipientName, height - 265, 28, spbguBlue);
+  drawCentered(page, fontBold, input.recipientName, height - 268, 30, navy);
 
-  // Underline under name
-  const nameWidth = fontBold.widthOfTextAtSize(input.recipientName, 28);
+  const nameWidth = fontBold.widthOfTextAtSize(input.recipientName, 30);
   page.drawRectangle({
-    x: width / 2 - nameWidth / 2 - 8,
-    y: height - 278,
-    width: nameWidth + 16,
-    height: 1.5,
-    color: gameGold,
+    x: width / 2 - nameWidth / 2 - 10,
+    y: height - 280,
+    width: nameWidth + 20,
+    height: 2,
+    color: gold,
   });
 
   drawCentered(
     page,
     fontRegular,
     'успешно завершил(а) обучение и прошёл(а) финальный тест',
-    height - 310,
+    height - 312,
     12,
     ink
   );
 
-  // Score badge
-  const scoreLabel = `Результат: ${input.score} из ${input.total}`;
-  const scoreW = fontBold.widthOfTextAtSize(scoreLabel, 14) + 28;
+  // Score pill
+  const scoreLabel = `${input.score} из ${input.total}`;
+  const scoreW = Math.max(fontBold.widthOfTextAtSize(scoreLabel, 13) + 36, 96);
+  const scoreX = width / 2 - scoreW / 2;
+  const scoreY = height - 358;
   page.drawRectangle({
-    x: width / 2 - scoreW / 2,
-    y: height - 355,
+    x: scoreX,
+    y: scoreY,
     width: scoreW,
     height: 28,
     color: white,
-    borderColor: gamePurple,
-    borderWidth: 1.5,
+    borderColor: purple,
+    borderWidth: 1.8,
   });
-  drawCentered(page, fontBold, scoreLabel, height - 346, 14, gamePurple);
+  drawCentered(page, fontBold, scoreLabel, scoreY + 8, 13, purple);
 
-  drawCentered(page, fontRegular, `Дата выдачи: ${formatRuDate(input.issuedAt)}`, height - 385, 11, muted);
-  drawCentered(page, fontRegular, `Номер сертификата: ${input.certificateNumber}`, height - 405, 11, muted);
+  drawCentered(page, fontRegular, `Дата выдачи: ${formatRuDate(input.issuedAt)}`, height - 390, 10, muted);
+  drawCentered(page, fontRegular, `№ ${input.certificateNumber}`, height - 408, 10, muted);
 
-  // Footer bar text
+  // Footer
   drawCentered(
     page,
     fontRegular,
-    'СПбГУ  ·  BehaviourTech  ·  Золотой Детектор',
-    28,
+    'СПбГУ  ·  Образовательная игра «Золотой Детектор»  ·  BehaviourTech',
+    18,
     9,
     white
   );
