@@ -50,3 +50,7 @@ FIX_BUTTON.md
 *.7z
 *.tar
 *.gz
+.vercel
+.env
+.env.local
+.env.*.local
