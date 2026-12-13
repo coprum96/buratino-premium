@@ -193,4 +193,22 @@ npm run prisma:studio
 
 **Следующий шаг:** Пройдите игру и проверьте что данные сохраняются в Supabase.
 
+---
+
+## Прогресс игрока, промокоды и опрос (2026)
+
+После базового `supabase/schema.sql` выполните ещё и:
+
+`supabase/progress_schema.sql`
+
+Он добавляет:
+
+- `progress` — прогресс и доступ на пользователя (RLS: только свои строки)
+- `promo_codes` + RPC `redeem_promo_code` — серверная проверка `BURATINO` (регистр не важен)
+- `survey_responses` — анонимный опрос без email / user_id
+
+В Auth → URL Configuration добавьте redirect: `http://localhost:5173/?auth=magic` и прод-домен.
+
+Включите Email (magic link) в Authentication → Providers.
+
 

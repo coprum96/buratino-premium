@@ -1,7 +1,16 @@
 import { useState, useEffect } from 'react';
 import { useGameStore } from '../store/gameStore';
 import { postTest } from '../data/gameData';
-import { FaGraduationCap, FaTrophy, FaBullseye, FaBook, FaCheckCircle, FaTimesCircle, FaArrowRight } from 'react-icons/fa';
+import {
+  FaGraduationCap,
+  FaTrophy,
+  FaBullseye,
+  FaBook,
+  FaCheckCircle,
+  FaTimesCircle,
+  FaArrowRight,
+  FaCertificate,
+} from 'react-icons/fa';
 import { sessionAnalytics } from '../utils/sessionAnalytics';
 
 export function PostTest() {
@@ -10,59 +19,65 @@ export function PostTest() {
   const [score, setScore] = useState(0);
   const [showResult, setShowResult] = useState(false);
   const [selectedAnswer, setSelectedAnswer] = useState<number | null>(null);
-  const [answers, setAnswers] = useState<Array<{questionIndex: number; selectedAnswer: number; correctAnswer: number; isCorrect: boolean}>>([]);
-  
+  const [showFeedback, setShowFeedback] = useState(false);
+  const [answers, setAnswers] = useState<
+    Array<{ questionIndex: number; selectedAnswer: number; correctAnswer: number; isCorrect: boolean }>
+  >([]);
+  const [tracked, setTracked] = useState(false);
+
   const question = postTest[currentQuestion];
-  
-  // ПОЛНЫЙ СБРОС состояния при смене вопроса
+
   useEffect(() => {
     setSelectedAnswer(null);
+    setShowFeedback(false);
   }, [currentQuestion]);
-  
+
+  const goNext = () => {
+    if (currentQuestion < postTest.length - 1) {
+      setCurrentQuestion(currentQuestion + 1);
+    } else {
+      setShowResult(true);
+    }
+  };
+
   const handleAnswer = (answerIndex: number) => {
     if (selectedAnswer !== null) return;
-    
+
     setSelectedAnswer(answerIndex);
     const isCorrect = answerIndex === question.correct;
-    
-    // Сохраняем ответ для последующей отправки в аналитику
-    setAnswers([...answers, {
-      questionIndex: currentQuestion,
-      selectedAnswer: answerIndex,
-      correctAnswer: question.correct,
-      isCorrect
-    }]);
-    
+
+    setAnswers([
+      ...answers,
+      {
+        questionIndex: currentQuestion,
+        selectedAnswer: answerIndex,
+        correctAnswer: question.correct,
+        isCorrect,
+      },
+    ]);
+
     if (isCorrect) {
       setScore(score + 1);
     }
-    
-    // Увеличено время с 1500 до 4000ms (4 секунды)
-    setTimeout(() => {
-      if (currentQuestion < postTest.length - 1) {
-        setCurrentQuestion(currentQuestion + 1);
-      } else {
-        setShowResult(true);
-      }
-    }, 4000);
+
+    setShowFeedback(true);
   };
-  
-  const handleComplete = () => {
+
+  const handleGetCertificate = () => {
     setPostTestScore(score);
     setPhase('ending');
   };
-  
+
+  useEffect(() => {
+    if (showResult && !tracked) {
+      sessionAnalytics.trackTestResult('post', score, postTest.length, answers);
+      setTracked(true);
+    }
+  }, [showResult, tracked, score, answers]);
+
   if (showResult) {
     const percentage = Math.round((score / postTest.length) * 100);
-    
-    // Отправляем результаты теста в аналитику
-    sessionAnalytics.trackTestResult(
-      'post',
-      score,
-      postTest.length,
-      answers
-    );
-    
+
     return (
       <div className="min-h-screen pt-28 pb-10 flex items-center justify-center">
         <div className="container max-w-2xl mx-auto px-5">
@@ -75,26 +90,36 @@ export function PostTest() {
               Правильных ответов: {score} из {postTest.length}
             </p>
             <p className="text-2xl mb-6">{percentage}%</p>
-            
+
             <div className="text-2xl p-4 bg-primary/30 rounded-xl mb-8 flex items-center justify-center gap-3">
-              {percentage >= 80 ? <><FaTrophy className="text-yellow-400" /> Отлично! Ты настоящий эксперт!</> : 
-               percentage >= 60 ? <><FaBullseye className="text-blue-400" /> Хорошо! Продолжай учиться!</> : 
-               <><FaBook className="text-purple-400" /> Неплохо! Повтори материалы!</>}
+              {percentage >= 80 ? (
+                <>
+                  <FaTrophy className="text-yellow-400" /> Отлично! Ты настоящий эксперт!
+                </>
+              ) : percentage >= 60 ? (
+                <>
+                  <FaBullseye className="text-blue-400" /> Хорошо! Продолжай учиться!
+                </>
+              ) : (
+                <>
+                  <FaBook className="text-purple-400" /> Неплохо! Повтори материалы!
+                </>
+              )}
             </div>
-            
-            <button 
-              className="btn btn-primary flex items-center gap-2 mx-auto"
-              onClick={handleComplete}
+
+            <button
+              className="btn btn-primary flex items-center gap-2 mx-auto text-xl px-8 py-4"
+              onClick={handleGetCertificate}
             >
-              <FaArrowRight />
-              Завершить игру
+              <FaCertificate />
+              Получить сертификат
             </button>
           </div>
         </div>
       </div>
     );
   }
-  
+
   return (
     <div className="min-h-screen pt-24 pb-10 flex items-center justify-center">
       <div className="container max-w-3xl mx-auto px-4 sm:px-5">
@@ -103,17 +128,17 @@ export function PostTest() {
           <p className="text-base sm:text-lg mb-4 sm:mb-6 opacity-80">
             Вопрос {currentQuestion + 1} из {postTest.length}
           </p>
-          
+
           <h3 className="text-lg sm:text-2xl mb-6 sm:mb-8 leading-relaxed break-words word-wrap">
             {question.text}
           </h3>
-          
+
           <div className="space-y-3 sm:space-y-4">
             {question.options.map((option, index) => {
               const isSelected = selectedAnswer === index;
               const isCorrect = index === question.correct;
               const showStatus = selectedAnswer !== null;
-              
+
               let bgColor = 'bg-white/15';
               if (showStatus) {
                 if (isSelected && isCorrect) {
@@ -124,7 +149,7 @@ export function PostTest() {
                   bgColor = 'bg-success/20 border-success';
                 }
               }
-              
+
               return (
                 <button
                   key={`${currentQuestion}-${index}`}
@@ -139,14 +164,25 @@ export function PostTest() {
                   </span>
                   <span className="flex-1 break-words word-wrap leading-relaxed">{option}</span>
                   {showStatus && isCorrect && <FaCheckCircle className="text-2xl sm:text-3xl flex-shrink-0 text-success" />}
-                  {showStatus && isSelected && !isCorrect && <FaTimesCircle className="text-2xl sm:text-3xl flex-shrink-0 text-danger" />}
+                  {showStatus && isSelected && !isCorrect && (
+                    <FaTimesCircle className="text-2xl sm:text-3xl flex-shrink-0 text-danger" />
+                  )}
                 </button>
               );
             })}
           </div>
+
+          {showFeedback && (
+            <button
+              className="btn btn-primary w-full mt-6 flex items-center justify-center gap-2"
+              onClick={goNext}
+            >
+              <FaArrowRight />
+              Дальше
+            </button>
+          )}
         </div>
       </div>
     </div>
   );
 }
-

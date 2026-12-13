@@ -35,7 +35,7 @@ export function ChapterMap() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {levels.map((level, index) => {
             const isAvailable = index <= currentLevel;
-            const isCompleted = completedLevels.includes(level.id);
+            const isCompleted = completedLevels.includes(level.id) || completedLevels.includes(index);
             const isCurrent = index === currentLevel;
             const isPremium = index > 2; // Главы 3+ - платные
             const hasAccess = checkLevelAccess(index);
@@ -128,8 +128,9 @@ export function ChapterMap() {
         
         <div className="text-center mt-12">
           <p className="text-xl opacity-90">
-            Пройдено глав: {completedLevels.length} из {levels.length}
+            Пройдено глав: {new Set(completedLevels).size} из {levels.length}
           </p>
+          <p className="text-sm opacity-70 mt-2">Главы 1–3 бесплатны · 4–8 — покупка или промокод</p>
         </div>
       </div>
     </div>
